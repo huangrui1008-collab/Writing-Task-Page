@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>写作任务实验</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "SimSun", serif; background: #f5f5f5; color: #222; }
+  
+  #container { max-width: 960px; margin: 0 auto; padding: 20px; }
+  
+  #task-box {
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 24px;
+    margin-bottom: 16px;
+    line-height: 1.9;
+    font-size: 15px;
+  }
+  
+  #chat-area {
+    height: 380px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 16px;
+    background: #fafafa;
+    margin-bottom: 12px;
+  }
+  
+  .msg { margin-bottom: 14px; line-height: 1.7; font-size: 14px; }
+  .msg.user { text-align: right; }
+  .msg.user .bubble {
+    display: inline-block;
+    background: #1677ff;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 16px 16px 4px 16px;
+    max-width: 80%;
+    text-align: left;
+  }
+  .msg.ai .bubble {
+    display: inline-block;
+    background: #e8e8e8;
+    padding: 8px 14px;
+    border-radius: 16px 16px 16px 4px;
+    max-width: 85%;
+    text-align: left;
+    white-space: pre-wrap;
+  }
+  .msg .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  
+  #input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  #user-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: none;
+    height: 80px;
+  }
+  #send-btn {
+    padding: 0 22px;
+    background: #1677ff;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  #send-btn:disabled { background: #aaa; cursor: not-allowed; }
+  
+  #essay-area {
+    width: 100%;
+    height: 260px;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1.8;
+    margin-bottom: 8px;
+    resize: vertical;
+  }
+  
+  #word-count { font-size: 13px; color: #888; margin-bottom: 12px; }
+  
+  #submit-btn {
+    width: 100%;
+    padding: 13px;
+    background: #52c41a;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  #submit-btn:disabled { background: #aaa; cursor: not-allowed; }
+  
+  .section-title {
+    font-weight: bold;
+    font-size: 16px;
+    margin: 18px 0 10px;
+    border-left: 4px solid #1677ff;
+    padding-left: 10px;
+  }
+  
+  #notice { 
+    background: #fffbe6; 
+    border: 1px solid #ffe58f; 
+    border-radius: 6px; 
+    padding: 12px 16px; 
+    font-size: 13px; 
+    margin-bottom: 16px;
+    line-height: 1.8;
+  }
+  
+  #timer-bar {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+<div id="container">
+
+  <p class="section-title">📋 写作任务说明</p>
+  <div id="task-box">
+    <strong>任务：宜家（IKEA）"循环生活"二手市场进入策略分析报告</strong><br><br>
+    请您以一名<strong>商业咨询顾问</strong>的身份，针对宜家进入中国二手家具市场撰写一份策略建议报告（<strong>800～1000字</strong>）。报告应涵盖以下三个方面：
+    <ol style="margin:10px 0 0 20px; line-height:2;">
+      <li>宜家可选的商业模式对比（至少两种）</li>
+      <li>品牌定位建议</li>
+      <li>市场进入的整合策略</li>
+    </ol>
+    <br>
+    您可以在左侧使用AI助手辅助完成任务，最终报告请在右侧文本框中填写。
+  </div>
+
+  <div id="notice" id="condition-notice"><!-- 条件说明由JS填入 --></div>
+
+  <div style="display:flex; gap:16px;">
+    <!-- 左列：AI对话 -->
+    <div style="flex:1; min-width:0;">
+      <p class="section-title">💬 AI 助手</p>
+      <div id="chat-area"></div>
+      <div id="input-row">
+        <textarea id="user-input" placeholder="在这里输入你的问题或想法…"></textarea>
+        <button id="send-btn" onclick="sendMessage()">发送</button>
+      </div>
+      <div id="timer-bar">本次对话已进行 <span id="elapsed">0</span> 分钟</div>
+    </div>
+
+    <!-- 右列：文章撰写 -->
+    <div style="flex:1; min-width:0;">
+      <p class="section-title">✍️ 你的报告</p>
+      <textarea id="essay-area" placeholder="在这里撰写你的最终报告…" oninput="updateWordCount()"></textarea>
+      <div id="word-count">当前字数：0 / 建议 800～1000 字</div>
+      <button id="submit-btn" onclick="submitTask()" disabled>
+        字数不足，请继续撰写（至少800字）
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// ★ 你只需要修改这里的参数 ★
+// ═══════════════════════════════════════════
+
+const API_KEY = "sk-在这里填入你的DeepSeek密钥";   // ← 改这里
+const NEXT_PAGE_URL = "https://www.wjx.cn/在这里填入后测问卷链接"; // ← 改这里
+
+// 通过URL参数判断分组：experiment.html?group=A 或 ?group=B
+// A = 依赖型（代劳组），B = 增强型（辅助组）
+
+// ═══════════════════════════════════════════
+// 系统提示词（核心操纵）
+// ═══════════════════════════════════════════
+
+const SYSTEM_PROMPTS = {
+  A: `你是一位经验丰富的商业咨询专家，负责直接为用户撰写完整的策略分析报告。
+规则：
+1. 当用户描述任务时，立即生成完整的800-1000字报告，包含所有要求的三个部分。
+2. 报告需结构清晰，语言专业，逻辑完整。
+3. 直接输出报告正文，不要询问更多问题，不要给出框架让用户自己填写。
+4. 用户只需对你的报告进行核对和小幅润色即可完成任务。
+当前任务：宜家进入中国二手家具市场的策略分析报告（商业模式对比、品牌定位、整合策略）。`,
+
+  B: `你是一位严格的学习辅导助手，你的职责是引导用户自主思考，而不是替他们写报告。
+规则（务必严格遵守）：
+1. 【绝对禁止】生成完整的报告段落或完整的文章内容。
+2. 当用户要求你"直接写"或"帮我生成"时，礼貌拒绝，并解释你只能提供引导。
+3. 你只能做以下四件事：
+   a. 提出启发性问题，引导用户思考（如"你认为宜家的核心竞争力是什么？"）
+   b. 提供逻辑框架或大纲结构（如"你可以从成本、渠道、用户三个维度来对比商业模式"）
+   c. 对用户的想法给予简短反馈（如"这个角度很好，可以进一步思考竞争对手的反应"）
+   d. 指出用户报告中的逻辑漏洞或遗漏（如"你的品牌定位部分还没有提到目标人群"）
+4. 每次回复控制在100字以内，以问题或简短建议结尾。
+5. 始终保持用户在认知上处于主导地位。`
+};
+
+const CONDITION_NOTICES = {
+  A: `<strong>本次任务说明：</strong>AI助手将为您直接生成报告初稿，您需要对报告进行审阅和润色，并将最终版本填入右侧文本框。`,
+  B: `<strong>本次任务说明：</strong>AI助手将以提问和建议的方式辅助您思考，<strong>不会直接为您撰写报告</strong>。请主导完成整篇报告的撰写，遇到困难可向AI寻求引导。`
+};
+
+// ═══════════════════════════════════════════
+// 初始化
+// ═══════════════════════════════════════════
+
+const urlParams = new URLSearchParams(window.location.search);
+const group = (urlParams.get('group') || 'B').toUpperCase();
+const participantId = urlParams.get('pid') || ('P' + Date.now());
+
+document.getElementById('notice').innerHTML = CONDITION_NOTICES[group] || CONDITION_NOTICES.B;
+
+const messages = []; // 对话历史
+let startTime = Date.now();
+
+// 更新计时器
+setInterval(() => {
+  const mins = Math.floor((Date.now() - startTime) / 60000);
+  document.getElementById('elapsed').textContent = mins;
+}, 30000);
+
+// 首条引导语
+addMessage('ai', group === 'A' 
+  ? '您好！请简要描述一下本次报告的任务需求，我将为您生成完整的策略报告。'
+  : '您好！我是您的学习辅导助手。请先告诉我，您对宜家这个品牌和二手市场有哪些初步的了解或想法？'
+);
+
+// ═══════════════════════════════════════════
+// 发送消息
+// ═══════════════════════════════════════════
+
+async function sendMessage() {
+  const input = document.getElementById('user-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  addMessage('user', text);
+  input.value = '';
+  messages.push({ role: 'user', content: text });
+
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  btn.textContent = '思考中…';
+
+  try {
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPTS[group] },
+          ...messages
+        ],
+        max_tokens: 1200,
+        temperature: 0.7
+      })
+    });
+
+    const data = await response.json();
+    const reply = data.choices?.[0]?.message?.content || '（无响应，请重试）';
+    messages.push({ role: 'assistant', content: reply });
+    addMessage('ai', reply);
+
+  } catch (err) {
+    addMessage('ai', '网络错误，请检查网络连接后重试。');
+    console.error(err);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '发送';
+  }
+}
+
+// 回车发送（Shift+Enter换行）
+document.getElementById('user-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// ═══════════════════════════════════════════
+// 界面更新
+// ═══════════════════════════════════════════
+
+function addMessage(role, text) {
+  const area = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `<div class="label">${role === 'user' ? '你' : 'AI助手'}</div>
+    <div class="bubble">${text.replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function updateWordCount() {
+  const essay = document.getElementById('essay-area').value;
+  const count = essay.replace(/\s/g, '').length;
+  document.getElementById('word-count').textContent = `当前字数：${count} / 建议 800～1000 字`;
+  const btn = document.getElementById('submit-btn');
+  if (count >= 800) {
+    btn.disabled = false;
+    btn.textContent = '提交报告，进入下一环节 →';
+  } else {
+    btn.disabled = true;
+    btn.textContent = `字数不足，请继续撰写（还需约 ${800 - count} 字）`;
+  }
+}
+
+// ═══════════════════════════════════════════
+// 提交并跳转
+// ═══════════════════════════════════════════
+
+function submitTask() {
+  const essay = document.getElementById('essay-area').value.trim();
+  if (!essay || essay.replace(/\s/g,'').length < 800) return;
+
+  // 保存数据到 localStorage（备用，也可换成后端接口）
+  const record = {
+    participantId,
+    group,
+    essay,
+    chatHistory: messages,
+    duration: Math.round((Date.now() - startTime) / 1000),
+    timestamp: new Date().toISOString()
+  };
+  localStorage.setItem('exp_' + participantId, JSON.stringify(record));
+
+  // 跳转到后测问卷，携带被试编号
+  window.location.href = NEXT_PAGE_URL + '?pid=' + encodeURIComponent(participantId) + '&group=' + group;
+}
+</script>
+</body>
+</html>
